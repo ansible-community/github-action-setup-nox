@@ -27,6 +27,7 @@ runs:
       env:
         ANSIBLE_NOX_PYTHON_VERSIONS: ${{ inputs.python-versions }}
         ANSIBLE_NOX_TEMP: ${{ runner.temp }}
+        ANSIBLE_NOX_ACTION_PATH: ${{ github.action_path }}
         FORCE_COLOR: "1"
       run: |
         # Determine Python restrictions
@@ -101,12 +102,13 @@ runs:
         ]
 
         # Determine requirements file
+        action_path = Path(os.environ["ANSIBLE_NOX_ACTION_PATH"])
         requirements_postfix = ""
         for version in special_requirements:
             if any(v <= version for v in python_major_version_tuples):
                 requirements_postfix = f"-{version[0]}.{version[1]}"
                 break
-        requirements_file = Path.cwd() / "requirements" / f"action{requirements_postfix}.txt"
+        requirements_file = action_path / "requirements" / f"action{requirements_postfix}.txt"
 
         # Set up binary directory that will contain (a symlink to) the binary executable
         temp_path = Path(os.environ["ANSIBLE_NOX_TEMP"])
