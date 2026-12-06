@@ -13,7 +13,7 @@ permissions:
 name: Test this action
 jobs:
   test:
-    runs-on: ${{ matrix.image }}
+    runs-on: ${{ matrix.image || 'ubuntu-latest' }}
     strategy:
       fail-fast: false
       matrix:
