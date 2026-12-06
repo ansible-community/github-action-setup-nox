@@ -10,7 +10,7 @@ author: "Felix Fontein (@felixfontein)"
 inputs:
   python-versions:
     description: |-
-      A comma-separated list of Python versions to install.
+      A comma-separated or newline separated list of Python versions to install.
     required: true
 runs:
   using: composite
@@ -31,6 +31,7 @@ runs:
         FORCE_COLOR: "1"
       run: |
         # Determine Python restrictions
+        import json
         import os
         import shutil
         import sys
@@ -84,10 +85,11 @@ runs:
         python_versions_str = os.environ["ANSIBLE_NOX_PYTHON_VERSIONS"]
         python_versions = [
             stripped_version
-            for version in python_versions_str.split(",")
+            for versions in python_versions_str.split(",")
+            for version in versions.split("\n")
             if (stripped_version := version.strip())
         ]
-        set_output("python-versions", "\n".join(python_versions))
+        set_output("python-versions", json.dumps("\n".join(python_versions)))
 
         python_major_version_tuples = {
             tuple([int(part) for part in version.split(".", 2)[:2]])
@@ -140,4 +142,4 @@ runs:
       uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
       id: nox-python
       with:
-        python-version: ${{ steps.nox-install.outputs.python-versions }}
+        python-version: ${{ fromJSON(steps.nox-install.outputs.python-versions) }}

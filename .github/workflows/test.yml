@@ -19,7 +19,7 @@ jobs:
       matrix:
         image:
           - ubuntu-latest
-        python:
+        pythons:
           - "3.10"
           - "3.11"
           - "3.12"
@@ -27,12 +27,18 @@ jobs:
           - "3.14"
           - "3.15"
         include:
-          - python: "3.8"
+          - pythons: "3.8"
             image: ubuntu-24.04
-          - python: "3.9"
+          - pythons: "3.9"
             image: ubuntu-24.04
+          - pythons: "3.10, 3.11"
+            force-pythons: 3.10 3.11
+          - pythons: |-
+              3.12
+              3.13
+            force-pythons: 3.12 3.13
 
-    name: Python ${{ matrix.python }}
+    name: Python ${{ matrix.pythons }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
@@ -41,12 +47,12 @@ jobs:
       - name: Install nox
         uses: $/
         with:
-          python-versions: ${{ matrix.python }}
+          python-versions: ${{ matrix.force-pythons || matrix.pythons }}
 
       - name: Test extra_args
         uses: ansible-community/github-action-run-nox@v1
         with:
           sessions: extra_args
-          force-pythons: ${{ matrix.python }}
+          force-pythons: ${{ matrix.force-pythons || matrix.pythons }}
           working-directory: test
           extra-args: hello

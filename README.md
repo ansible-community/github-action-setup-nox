@@ -59,7 +59,7 @@ The follow options can be provided to this GitHub Action.
       (<b>required</b>)
     </td>
     <td>
-      A comma-separated list of Python versions to install.
+      A comma-separated or newline separated list of Python versions to install.
       <br>
       Example: <code>3.13, 3.14, 3.15</code>.
     </td>
