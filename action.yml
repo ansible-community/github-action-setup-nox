@@ -1,0 +1,141 @@
+---
+# Copyright (c) Ansible Project
+# GNU General Public License v3.0+ (see LICENSES/GPL-3.0-or-later.txt or https://www.gnu.org/licenses/gpl-3.0.txt)
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+name: Setup nox
+description: >
+  This action sets up nox.
+author: "Felix Fontein (@felixfontein)"
+inputs:
+  python-versions:
+    description: |-
+      A comma-separated list of Python versions to install.
+    required: true
+runs:
+  using: composite
+  steps:
+    - name: "Install Python for nox"
+      uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+      id: nox-venv-python
+      with:
+        python-version: 3.10 - 3.15
+        update-environment: false
+
+    - name: "Determine Python restrictions and install nox"
+      id: nox-install
+      env:
+        ANSIBLE_NOX_PYTHON_VERSIONS: ${{ inputs.python-versions }}
+        ANSIBLE_NOX_TEMP: ${{ runner.temp }}
+        FORCE_COLOR: "1"
+      run: |
+        # Determine Python restrictions
+        import os
+        import shutil
+        import sys
+        import venv
+        from pathlib import Path
+        from subprocess import run
+
+
+        # https://docs.python.org/3/library/venv.html#an-example-of-extending-envbuilder
+        class NoxEnvBuilder(venv.EnvBuilder):
+            def __init__(self, *, requirements_file: str) -> None:
+                super().__init__()
+                self.requirements_file = requirements_file
+                self.nox_binary: str
+
+            def post_setup(self, context):
+                super().post_setup(context)
+
+                # Since pip isn't installed, we're using pip from sys.executable
+                # and specify the venv through pip's --python parameter.
+                run([
+                    sys.executable,
+                    "-m",
+                    "pip",
+                    "--python",
+                    context.env_exe,
+                    "install",
+                    "--disable-pip-version-check",
+                    "-r",
+                    self.requirements_file
+                ], check=True)
+
+                # Find nox executable
+                bin_path = Path(context.bin_path)
+                nox_binarys = [
+                    path for path in bin_path.glob("nox*") if path.stem == "nox"
+                ]
+                self.nox_binary = nox_binarys[0].resolve()
+
+
+        OUTPUTS_FILE_PATH = Path(os.environ["GITHUB_OUTPUT"])
+        PATH_FILE_PATH = Path(os.environ["GITHUB_PATH"])
+
+        def set_output(name, value, empty_placeholder="(empty)"):
+            with OUTPUTS_FILE_PATH.open("at") as outputs_file:
+                outputs_file.writelines(f"{name}={value}{os.linesep}")
+            print(f"Setting {name} to {value or empty_placeholder}")
+
+
+        # Get hold of requested Python versions
+        python_versions_str = os.environ["ANSIBLE_NOX_PYTHON_VERSIONS"]
+        python_versions = [
+            stripped_version
+            for version in python_versions_str.split(",")
+            if (stripped_version := version.strip())
+        ]
+        set_output("python-versions", "\n".join(python_versions))
+
+        python_major_version_tuples = {
+            tuple([int(part) for part in version.split(".", 2)[:2]])
+            for version in python_versions
+        }
+
+        # Python versions for which there are special requirements/action-X.Y.txt files
+        special_requirements = [
+            (3, 7),
+            (3, 8),
+            (3, 9),
+        ]
+
+        # Determine requirements file
+        requirements_postfix = ""
+        for version in special_requirements:
+            if any(v <= version for v in python_major_version_tuples):
+                requirements_postfix = f"-{version[0]}.{version[1]}"
+                break
+        requirements_file = Path.cwd() / "requirements" / f"action{requirements_postfix}.txt"
+
+        # Set up binary directory that will contain (a symlink to) the binary executable
+        temp_path = Path(os.environ["ANSIBLE_NOX_TEMP"])
+        nox_bin_path = temp_path / "nox-bin"
+        if nox_bin_path.exists():
+            shutil.rmtree(nox_bin_path)
+        nox_bin_path.mkdir()
+        # Add it to GHA's path for further steps
+        with PATH_FILE_PATH.open("at") as f:
+            f.write(f"{nox_bin_path}\n")
+
+        # Build virtual environment
+        venv_path = temp_path / "nox-venv"
+        if venv_path.exists():
+            shutil.rmtree(venv_path)
+        nox_venv = NoxEnvBuilder(requirements_file=requirements_file)
+        nox_venv.create(venv_path)
+
+        # Link nox binary into nox_bin_path
+        nox_binary = nox_bin_path / nox_venv.nox_binary.name
+        try:
+            os.symlink(nox_venv.nox_binary, nox_binary)
+        except OSError:
+            # On platforms where symlinks do not work
+            shutil.copyfile(nox_venv.nox_binary, nox_binary)
+      shell: ${{ steps.nox-venv-python.outputs.python-path }} -u {0}
+
+    - name: "Install Python versions ${{ inputs.python-versions }}"
+      uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+      id: nox-python
+      with:
+        python-version: ${{ steps.nox-install.outputs.python-versions }}
