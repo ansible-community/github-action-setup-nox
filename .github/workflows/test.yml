@@ -47,7 +47,7 @@ jobs:
       - name: Install nox
         uses: $/
         with:
-          python-versions: ${{ matrix.force-pythons || matrix.pythons }}
+          python-versions: ${{ matrix.pythons }}
 
       - name: Test extra_args
         uses: ansible-community/github-action-run-nox@v1
