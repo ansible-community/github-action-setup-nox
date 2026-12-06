@@ -49,7 +49,7 @@ jobs:
         with:
           python-versions: ${{ matrix.pythons }}
 
-      - name: Test extra_args
+      - name: Run test
         uses: ansible-community/github-action-run-nox@v1
         with:
           sessions: extra_args
